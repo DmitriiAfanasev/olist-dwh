@@ -31,7 +31,7 @@ def load_table(conn, table, path):
         with conn.cursor() as cur:
             create_raw_table(cur=cur, table=table, path=path)
             cur.execute(f"TRUNCATE raw.{table}")
-            with open(path, encoding="utf-8") as f:
+            with open(path, encoding="utf-8-sig") as f:
                 cur.copy_expert(
                     f"COPY raw.{table} FROM STDIN WITH (FORMAT csv, HEADER true)", f)
                 cur.execute(f"SELECT count(*) FROM raw.{table}")
