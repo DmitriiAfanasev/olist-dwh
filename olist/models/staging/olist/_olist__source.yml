@@ -11,3 +11,4 @@ sources:
       - name : products
       - name : geolocation
       - name : product_category_translation
+      - name : sellers_practice
