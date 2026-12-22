@@ -1,0 +1,208 @@
+version: 2
+
+models:
+  - name: stg_orders
+    columns:
+      - name: order_id
+        data_tests:
+          - unique
+          - not_null
+      - name: customer_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_customers')
+                field: customer_id
+      - name: order_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['shipped', 'unavailable', 'invoiced', 'created', 'approved', 'processing', 'delivered', 'canceled']
+      - name: order_purchase_ts
+        data_tests:
+          - not_null
+      - name: order_approved_ts
+        data_tests:
+          - dbt_utils.expression_is_true: 
+              arguments:
+                expression: ">= order_purchase_ts"
+              config:
+                severity: warn 
+                where: "order_approved_ts is not null"
+      - name: order_delivered_carrier_ts
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">= order_approved_ts"
+              config:
+                severity: warn
+                where: "order_delivered_carrier_ts is not null"
+      - name: order_delivered_customer_ts
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">= order_delivered_carrier_ts"
+              config:
+                severity : warn
+                where: "order_delivered_customer_ts is not null"
+      - name: order_estimated_delivery_date
+        data_tests:
+          - not_null
+
+
+  - name: stg_customers
+    columns:
+      - name: customer_id
+        data_tests:
+          - unique
+          - not_null
+      - name: customer_unique_id
+        data_tests:
+          - not_null
+      - name: customer_city
+        data_tests:
+          - not_null
+      - name: customer_state
+        data_tests:
+          - not_null
+
+  - name: stg_order_items
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - order_id
+              - order_item_id
+    columns:
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_orders')
+                field: order_id
+      - name: seller_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_sellers')
+                field: seller_id
+      - name: product_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_products')
+                field: product_id
+      - name: price
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value : 0
+                inclusive : false
+      - name: order_item_id
+        data_tests:
+          - not_null
+      - name: shipping_limit_date
+        data_tests:
+          - not_null
+      - name: freight_value
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value : 0
+                inclusive : true
+  
+  - name: stg_order_payments
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - order_id
+              - payment_sequential
+    columns:
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_orders') 
+                field: order_id
+      - name: payment_sequential
+        data_tests:
+          - not_null
+      - name: payment_type
+        data_tests:
+          - accepted_values:
+              arguments: 
+                values : ['boleto', 'credit_card', 'debit_card', 'not_defined', 'voucher']
+      - name: payment_installments
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive : true
+      - name: payment_value
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: true
+  
+  - name: stg_order_reviews
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - review_id
+              - order_id
+    columns:
+      - name: review_id
+        data_tests:
+          - not_null
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_orders')
+                field: order_id
+      - name: review_score
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+                max_value: 5
+                inclusive: true
+      - name: review_creation_date
+        data_tests:
+          - not_null
+      - name: review_answer_timestamp
+        data_tests:
+          - not_null
+
+  - name: stg_products
+    columns:
+      - name: product_id
+        data_tests:
+          - unique
+          - not_null
+      - name: product_category_name
+        description: Some sellers add product without a category (610 rows)
+      - name: product_weight_g
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: true
+                
